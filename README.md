@@ -25,23 +25,26 @@ performance and tend to your seeds before they sprout poor branches on the netwo
 ## How it works
 
 ```
-            every hour (cron-job.org or any HTTP scheduler)
-                          |
-                          v
-              +---------------------+
-              |  Fly.io Sprite      |   persistent VM, wakes on request
-              |  (FastAPI service)  |
-              +----------+----------+
-                         |
-        +----------------+----------------+
-        |                |                |
-        v                v                v
-    seed nodes        Groq (LLM)      Resend (email)
-    (6x HTTP)         (summary)       (alerts + daily)
-        |            via Sprites      via Sprites
-        |            connectors       connectors
-        v
-    SQLite (persistent ext4 disk)
+        hourly tick (cron-job.org, the only trigger)
+                      |
+                      v
+            +---------------------+
+            |  Fly.io Sprite      |   persistent VM, wakes on request
+            |  (FastAPI service)  |
+            +----------+----------+
+                       |
+      +----------------+----------------+
+      |                |                |
+      v                v                v
+  seed nodes       Groq (LLM)      Resend (email)
+  (6x HTTP)        (summary)       (alerts + daily)
+      |            via Sprites      via Sprites
+      |            connectors       connectors
+      v
+  SQLite (persistent ext4 disk)
+      |
+      v
+  healthchecks.io  (watchdog ping after each tick)
 ```
 
 - The Sprite **sleeps when idle** and **wakes on each tick** — you only pay for the seconds
@@ -55,6 +58,8 @@ performance and tend to your seeds before they sprout poor branches on the netwo
 - **7-day retention:** samples, incidents, and reports older than 7 days are deleted on
   every tick (`paths.retention_days`). At hourly polling and 6 nodes that's ~1,000 sample
   rows — the SQLite file stays tiny and the LLM context stays well under free-tier limits.
+- **Watchdog:** after each completed tick the app pings an external dead-man's switch, so a
+  missed trigger is reported instead of going unnoticed (see [§6](#6-watchdog-detect-missed-ticks)).
 
 ## Why Fly.io Sprites
 
@@ -116,7 +121,8 @@ A node triggers an email alert when it:
 
 Alerts are debounced by **2 consecutive failures**, then deduplicated **per node**: at most
 **one alert email per node per 24 hours**, even if the node keeps flapping. Recovery
-notices are still sent when it comes back.
+notices are still sent when it comes back. A **version change** alerts once per change, then
+stays quiet until the node reports a genuinely new version.
 
 ## Daily report
 
@@ -128,6 +134,10 @@ It sends even if a **manual** `POST /report` went out earlier the same day. Repo
 tagged by kind: `manual` vs `scheduled`. Only a **scheduled** report counts as "sent
 today", so the 09:00 summary always goes out and you never get two scheduled reports in one
 day.
+
+The model must return a strict JSON envelope (`headline`, `status`, `summary`); anything
+malformed or off-schema is rejected and the email falls back to a deterministic summary, so
+the report is never lost to a bad response.
 
 ## Data retention
 
@@ -154,8 +164,8 @@ and the daily LLM context stays well under free-tier token limits.
 
 - **Fly.io Sprites** — persistent, hardware-isolated VM; sleeps when idle, wakes on request
 - Python 3.12, FastAPI, httpx, SQLite (WAL) on the Sprite's persistent disk
-- **cron-job.org** / GitHub Actions (HTTP trigger) — any scheduler works
-- Groq (LLM) + Resend (email) via **Sprites connectors**
+- **cron-job.org** — the hourly HTTP trigger (GitHub Actions is manual `workflow_dispatch` only)
+- Groq (LLM) + Resend (email) via **Sprites connectors**; healthchecks.io watchdog
 
 ## Repo layout
 
@@ -173,9 +183,11 @@ and the daily LLM context stays well under free-tier token limits.
 │   ├── probe.py      # fetch + parse node status
 │   ├── store.py      # SQLite state
 │   ├── alerts.py     # fault detection
-│   ├── llm.py        # Groq via connector
+│   ├── llm.py        # Groq via connector (validated JSON)
 │   ├── mail.py       # Resend via connector
-│   └── report.py     # daily rollup + email
+│   ├── report.py     # daily rollup + email
+│   ├── heartbeat.py  # watchdog ping after each tick
+│   └── logging_setup.py  # structured logging
 └── tests/
 ```
 
@@ -354,6 +366,21 @@ volume.
   (or GitHub Actions secrets for manual runs), never in the repo.
 - Connector access is deny-by-default: only the `humiditydome` Sprite can use the Groq and
   Resend connectors.
+
+## Outstanding work
+
+- **LLM failover/retry** — deferred. Today it's one model with schema validation and a
+  deterministic fallback; no second model or retry control yet.
+- **Watchdog degradation signal** (optional) — the ping currently means "a tick finished",
+  not "all nodes healthy". Wiring it to node health would also alert on a degraded-but-alive
+  fleet.
+- **Demo assets** — version-drift and seed-peering-gap callouts, plus an architecture/cost
+  slide (see TODO §13).
+- **cron-job.org job** (external) — confirm it's enabled and pointing at `…/tick`; the
+  watchdog covers it if a run is missed.
+- **`INVESTIGATION.md` is stale** — its status still says the 502s are under investigation;
+  the DB snapshot since showed they never reached the app and the real gap was the dropped
+  trigger. Worth a status refresh.
 
 ## License
 
