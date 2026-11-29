@@ -196,7 +196,7 @@ and the daily LLM context stays well under free-tier token limits.
 ### 1. Prerequisites
 - A Fly.io account and the `sprite` CLI (`curl -fsSL https://sprites.dev/install.sh | sh`)
 - A Groq API key
-- A Resend account + DNS access for `1stbase.org`
+- A Resend account + DNS access for your domain
 - The GitHub repo `1stBaseFoundation/HumidityDome`
 
 ### 2. Sprites connectors (keys never touch the code)

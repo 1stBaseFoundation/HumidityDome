@@ -125,6 +125,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] Seed-peering-gap callout (`8.222.204.112` ↔ `84.12.114.48`)
 - [ ] Architecture + cost slide
 
+## 14. Config centralization (for adoption)
+- [ ] Let adopters customize for their own service in one place — single config surface
+      (domain, emails, node list, model, schedule) so the repo can be reused without
+      editing code or scattering `1stbase`-specific values across files.
+
 ---
 
 ## Decisions (locked)
