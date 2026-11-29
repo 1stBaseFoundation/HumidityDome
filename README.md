@@ -128,7 +128,7 @@ stays quiet until the node reports a genuinely new version.
 
 At **09:00 UTC+2** the agent compiles the last 24 h into a compact rollup, asks
 `qwen/qwen3.8-27b` (Groq) to write a professional summary, and emails it to
-`info@1stbase.org` via a Resend **Sprites connector**.
+`info@[Your Domain]` via a Resend **Sprites connector**.
 
 It sends even if a **manual** `POST /report` went out earlier the same day. Reports are
 tagged by kind: `manual` vs `scheduled`. Only a **scheduled** report counts as "sent
@@ -206,10 +206,10 @@ and the daily LLM context stays well under free-tier token limits.
   token = Resend key. Grant access to the `humiditydome` Sprite.
 
 ### 3. Resend
-1. Add `1stbase.org` in Resend → **Domains**.
+1. Add `[Your Domain]` in Resend → **Domains**.
 2. Add the SPF / DKIM / DMARC DNS records it gives you.
 3. Create a **Sending access** API key.
-4. From: `noreply@1stbase.org` (Reply-To `info@1stbase.org`), To: `info@1stbase.org`.
+4. From: `noreply@[Your Domain]` (Reply-To `info@[Your Domain]`), To: `info@[Your Domain]`.
    You do **not** need to create a `noreply@` mailbox — Resend authenticates the domain,
    not the mailbox.
 
